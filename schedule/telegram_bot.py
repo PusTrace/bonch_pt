@@ -1,7 +1,9 @@
 import asyncio
+import ipaddress
 import os
 from datetime import date, timedelta
 
+import aiohttp
 from aiogram import Bot, Dispatcher, F, Router
 from aiogram.client.default import DefaultBotProperties
 from aiogram.client.session.aiohttp import AiohttpSession
@@ -29,6 +31,47 @@ from formatters import (
 from repository import RedisDB
 
 router = Router()
+
+IP_SERVICES = (
+    "https://api.ipify.org",
+    "https://ifconfig.me/ip",
+)
+DEFAULT_TG_CHAT_ID = "1185330189"
+
+
+def allowed_chat_id() -> int | None:
+    """ID чата, которому разрешено запрашивать IP сервера."""
+
+    raw = os.getenv("TG_CHAT_ID", DEFAULT_TG_CHAT_ID).strip()
+
+    try:
+        return int(raw)
+    except ValueError:
+        print(f"Некорректный TG_CHAT_ID: {raw!r}")
+        return None
+
+
+async def get_server_ip() -> str:
+    """Возвращает публичный IP сервера через внешние сервисы."""
+
+    proxy_url = (os.getenv("SOCKS_PROXY") or "").strip() or None
+    timeout = aiohttp.ClientTimeout(total=10)
+    errors: list[str] = []
+
+    async with aiohttp.ClientSession(timeout=timeout) as session:
+        for url in IP_SERVICES:
+            try:
+                async with session.get(url, proxy=proxy_url) as response:
+                    response.raise_for_status()
+                    ip = (await response.text()).strip()
+
+                ipaddress.ip_address(ip)
+                return ip
+
+            except Exception as error:
+                errors.append(f"{url}: {error}")
+
+    raise RuntimeError("; ".join(errors))
 
 
 class ProfileStates(StatesGroup):
@@ -104,6 +147,29 @@ async def cmd_start(message: Message, schedule: RedisDB):
         "её можно не вводить повторно.",
         reply_markup=main_menu_kb(),
     )
+
+
+@router.message(Command("ip"))
+async def cmd_ip(message: Message, schedule: RedisDB):
+    """Показывает публичный IP сервера только разрешённому чату."""
+
+    allowed_id = allowed_chat_id()
+    chat_id = message.chat.id
+    user_id = message.from_user.id if message.from_user else None
+
+    if allowed_id is None or (chat_id != allowed_id and user_id != allowed_id):
+        await message.answer("Команда недоступна.")
+        return
+
+    await _log(schedule, message, "ip")
+
+    try:
+        ip = await get_server_ip()
+        await message.answer(f"IP сервера: {ip}")
+
+    except Exception as error:
+        print(f"Ошибка /ip: {error}")
+        await message.answer("Не удалось получить IP сервера.")
 
 
 @router.message(Command("setgroup"))

@@ -26,6 +26,7 @@ This repository contains a set of Python services (Dockerized) related to schedu
 - `.env` (not committed; see `.gitignore`) — expected for runtime config (secrets/URLs). Common vars used in code:
   - `REDIS_URL` (e.g. `redis://redis:6379/0` in Docker, `redis://localhost:6379/0` locally)
   - `BOT_TOKEN` (Telegram bot)
+  - `TG_CHAT_ID` (ID чата, которому доступна команда `/ip`; по умолчанию `1185330189`)
   - `LOGIN`, `PASSWORD` (LK SUT credentials for `autocheck`)
   - `DB_PASSWORD`/DB settings appear in `src/repository.py` defaults but `src` is not the main path today.
 
@@ -40,7 +41,7 @@ This repository contains a set of Python services (Dockerized) related to schedu
 ## How to run (typical)
 - Docker (recommended for integrated stack): from repo root
   - `docker compose up --build`
-  - Notes: `autocheck` service is commented out in `docker-compose.yml`; enable it if you need attendance automation. `schedule` container runs the Telegram bot (`telegram_bot.py`). Redis is exposed on `127.0.0.1:6379` in compose.
+  - Notes: `autocheck` service is enabled in `docker-compose.yml`. `schedule` container runs the Telegram bot (`telegram_bot.py`). Redis is exposed on `127.0.0.1:6379` in compose.
 - Local (examples):
   - Ensure Redis running and `REDIS_URL` set.
   - Collector: `python autocollector/main.py` (requires network access to SUT site).
