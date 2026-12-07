@@ -52,16 +52,15 @@ def allowed_chat_id() -> int | None:
 
 
 async def get_server_ip() -> str:
-    """Возвращает публичный IP сервера через внешние сервисы."""
+    """Возвращает публичный IP сервера через внешние сервисы (без прокси)."""
 
-    proxy_url = (os.getenv("SOCKS_PROXY") or "").strip() or None
     timeout = aiohttp.ClientTimeout(total=10)
     errors: list[str] = []
 
     async with aiohttp.ClientSession(timeout=timeout) as session:
         for url in IP_SERVICES:
             try:
-                async with session.get(url, proxy=proxy_url) as response:
+                async with session.get(url) as response:
                     response.raise_for_status()
                     ip = (await response.text()).strip()
 
